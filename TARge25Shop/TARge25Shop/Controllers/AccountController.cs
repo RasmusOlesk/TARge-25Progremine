@@ -1,13 +1,13 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
-using TARge25Shop.Core.ServiceInterface;
-using TARge25Shop.Core.Domain;
-using TARge25Shop.Models.Account;
-using TARge25Shop.Core.Dto;
 using System.Diagnostics;
+using System.Security.Claims;
+using TARge25Shop.Core.Domain;
+using TARge25Shop.Core.Dto;
+using TARge25Shop.Core.ServiceInterface;
 using TARge25Shop.Models;
-
+using TARge25Shop.Models.Account;
 
 namespace TARge25Shop.Controllers
 {
@@ -16,7 +16,6 @@ namespace TARge25Shop.Controllers
         private readonly UserManager<ApplicationUser> _userManager;
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly IEmailServices _emailServices;
-
 
         public AccountController
             (
@@ -94,7 +93,7 @@ namespace TARge25Shop.Controllers
                     ModelState.AddModelError("", error.Description);
                 }
             }
-            // If we got this far, something failed; redisplay the form
+
             return View();
         }
 
@@ -106,7 +105,7 @@ namespace TARge25Shop.Controllers
             {
                 return RedirectToAction("Index", "Home");
             }
-            //otsib ülesse kasutajaid läbi Id
+
             var user = await _userManager.FindByIdAsync(userId);
             if (user == null)
             {
@@ -126,14 +125,6 @@ namespace TARge25Shop.Controllers
 
             if (result.Succeeded)
             {
-                errordatas =
-                    [
-                    "Area", "Account",
-                    "Issue", "Success",
-                    "StatusMessage", "Registration Success",
-                    "ActedOn", $"{user.Email}",
-                    "CreatedAccountData", $"{user.Email}\n{user.City}\n[password hidden]"
-                    ];
                 ViewBag.ErrorMessage = errordatas;
                 return View();
             }
@@ -144,21 +135,27 @@ namespace TARge25Shop.Controllers
             return View("Error", new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
         }
 
-
         [HttpGet]
         [AllowAnonymous]
         public async Task<IActionResult> Login(string? returnUrl)
         {
-            return View();
+            LoginViewModel model = new()
+            {
+                ReturnUrl = returnUrl,
+                ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList()
+            };
+
+            return View(model);
         }
 
         [HttpPost]
         [AllowAnonymous]
         public async Task<IActionResult> Login(LoginViewModel model, string? returnUrl)
         {
+            model.ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
+
             if (ModelState.IsValid)
             {
-                //otsib sinu emaili DB-st ülesse
                 var user = await _userManager.FindByEmailAsync(model.Email);
 
                 if (user != null && !user.EmailConfirmed &&
@@ -193,143 +190,88 @@ namespace TARge25Shop.Controllers
             return View(model);
         }
 
-        [HttpGet]
-        [AllowAnonymous]
-        public IActionResult ForgotPassword()
-        {
-            return View();
-        }
-
         [HttpPost]
         [AllowAnonymous]
-        public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model)
+        public IActionResult ExternalLogin(string provider, string? returnUrl)
         {
-            if (ModelState.IsValid)
-            {
-                var user = await _userManager.FindByEmailAsync(model.Email);
-                if (user != null && await _userManager.IsEmailConfirmedAsync(user))
-                {
-                    //muutuja token tuleb uus token genereerida
-                    var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-                    //muutja passwordResetLink, mis viib Resetpassword vaatele
-                    var passwordResetLink = Url.Action("ResetPassword", "Account", new { email = model.Email, token = token }, Request.Scheme);
-
-                    //saadame emaili
-                    var emailDto = new EmailDto
-                    {
-                        //emaili sisu
-                        To = model.Email,
-                        Subject = "reset your password",
-                        Body = $"Please reset your password by clicking <a href='{passwordResetLink}'>here</a>"
-                    };
-
-                    _emailServices.SendEmail(emailDto);
-
-                    return View("ForgotPasswordConfirmation");
-                }
-                return View("ForgotPasswordConfirmation");
-            }
-            return View(model);
+            // Fixed: "Account" (singular) instead of "Accounts"
+            var redirectUrl = Url.Action("ExternalLoginCallback", "Account", new { ReturnUrl = returnUrl });
+            var properties = _signInManager.ConfigureExternalAuthenticationProperties(provider, redirectUrl);
+            return new ChallengeResult(provider, properties);
         }
 
         [HttpGet]
         [AllowAnonymous]
-        [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
-        public IActionResult ResetPassword(string email, string token)
+        public async Task<IActionResult> ExternalLoginCallback(string? returnUrl = null, string? remoteError = null)
         {
-            //kui token või email on null, siis tuleb sõnum, 
-            //Invalid password reset token
-            if (token == null || email == null)
+            returnUrl = returnUrl ?? Url.Content("~/");
+
+            LoginViewModel loginViewModel = new()
             {
-                ModelState.AddModelError("", "Invalid password reset token");
+                ReturnUrl = returnUrl,
+                ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList()
+            };
+
+            if (remoteError != null)
+            {
+                ModelState.AddModelError(string.Empty, $"Error from external provider: {remoteError}");
+                return View("Login", loginViewModel);
             }
 
-            return View();
-        }
-
-        [HttpPost]
-        [AllowAnonymous]
-        public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model)
-        {
-            if (ModelState.IsValid)
+            var info = await _signInManager.GetExternalLoginInfoAsync();
+            if (info == null)
             {
-                var user = await _userManager.FindByEmailAsync(model.Email);
-
-                if (user != null)
-                {
-                    //tulemuses kasutate ResetPasswordAsync ja see annab kaasa uesr, tokeni ja salasõna
-                    var result = await _userManager.ResetPasswordAsync(user, model.Token, model.Password);
-
-                    if (result.Succeeded)
-                    {
-                        if (await _userManager.IsLockedOutAsync(user))
-                        {
-                            await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.UtcNow);
-                        }
-
-                        return View("ResetPasswordConfirmation");
-                    }
-
-                    foreach (var error in result.Errors)
-                    {
-                        ModelState.AddModelError("", error.Description);
-                    }
-
-                    return View(model);
-                }
-                //võib näidata viga, mis on tekkinud või suunab tagasi emaili kinnituse vaatesse
-                return View(model);
+                ModelState.AddModelError(string.Empty, "Error loading external login information.");
+                return View("Login", loginViewModel);
             }
-            return View(model);
-        }
 
-        [HttpGet]
-        public IActionResult ChangePassword()
-        {
-            return View();
-        }
+            var signInResult = await _signInManager.ExternalLoginSignInAsync(
+                info.LoginProvider, info.ProviderKey, isPersistent: false, bypassTwoFactor: true);
 
-        [HttpPost]
-        public async Task<IActionResult> ChangePassword(ChangePasswordViewModel model)
-        {
-            if (ModelState.IsValid)
+            if (signInResult.Succeeded)
             {
-                var user = await _userManager.GetUserAsync(User);
+                return LocalRedirect(returnUrl);
+            }
 
-                //kui user on null, siis suuna Login vaatesse
+            var email = info.Principal.FindFirstValue(ClaimTypes.Email);
+
+            if (email != null)
+            {
+                var user = await _userManager.FindByEmailAsync(email);
+
                 if (user == null)
                 {
-                    return RedirectToAction("Login");
-                }
-
-                //var result muutuja peab kasutama meetotit muudaPassword
-                var result = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
-
-                //kui ei ole edukas, siis n'ita veateadet
-                if (!result.Succeeded)
-                {
-                    foreach (var error in result.Errors)
+                    user = new ApplicationUser
                     {
-                        ModelState.AddModelError(string.Empty, error.Description);
-                    }
+                        UserName = email,
+                        Email = email,
+                        Name = info.Principal.FindFirstValue(ClaimTypes.Name) ?? email,
+                        City = "Unknown",
+                        EmailConfirmed = true
+                    };
 
-                    return View();
+                    var createResult = await _userManager.CreateAsync(user);
+                    if (!createResult.Succeeded)
+                    {
+                        foreach (var error in createResult.Errors)
+                        {
+                            ModelState.AddModelError(string.Empty, error.Description);
+                        }
+                        return View("Login", loginViewModel);
+                    }
                 }
 
-                //tuleb kasutada värskenda sisse kirjutamist meetotit
-                //suunab vaatele muutsid salasõna edukalt
-                await _signInManager.RefreshSignInAsync(user);
-                return View("ChangePasswordConfirmation");
+                await _userManager.AddLoginAsync(user, info);
+                await _signInManager.SignInAsync(user, isPersistent: false);
+
+                return LocalRedirect(returnUrl);
             }
 
-            return View(model);
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> Logout()
-        {
-            await _signInManager.SignOutAsync();
-            return RedirectToAction("Index", "Home");
+            ViewBag.ErrorTitle = $"Email claim not received from: {info.LoginProvider}";
+            ViewBag.ErrorMessage = "Please contact support.";
+            return View("Error");
         }
     }
 }
+           
+        
