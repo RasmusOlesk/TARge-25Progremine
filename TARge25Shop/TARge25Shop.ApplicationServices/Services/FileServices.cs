@@ -153,12 +153,10 @@ namespace TARge25Shop.ApplicationServices.Services
             return image;
         }
 
-        public Task RemoveImageFromDatabase(FileToDatabaseDto[] images)
+        public async Task RemoveImageFromDatabase(FileToDatabaseDto[] images)
         {
-            throw new NotImplementedException();
+            await RemoveImagesFromDatabase(images);
         }
-
-
 
         //Teha parandus, et siin ei oleks return null
         public async Task<FileToDatabase> RemoveImagesFromDatabase(FileToDatabaseDto[] dtos)
