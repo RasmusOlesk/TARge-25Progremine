@@ -110,7 +110,7 @@ namespace TARge25ShopRealEstateTest
 
         //Create testimine, aga NULL väärtustega sisestada andmed
         [Fact]
-        public async Task ShouldNot_AddEmptyRealEstate_WhenNullValues()
+        public async Task ShouldNot_AddNullRealEstate_WhendidNotAddData()
         {
             //arrange
             RealEstateDto dto = MockRealEstateWithNullData();
