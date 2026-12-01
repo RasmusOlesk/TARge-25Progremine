@@ -1,4 +1,5 @@
-﻿using System.Diagnostics;
+﻿using Microsoft.EntityFrameworkCore;
+using System.Diagnostics;
 using TARge25Shop.Core.Dto;
 using TARge25Shop.Core.ServiceInterface;
 using TARge25Shop.RealEstateTest;
@@ -94,12 +95,35 @@ namespace TARge25ShopRealEstateTest
             var second = await Svc<IRealEstateServices>().Create(MockRealEstateData());
 
             //act
-            var result = await Svc<IRealEstateServices>().Delete((Guid)second.Id);
+            var delete = await Svc<IRealEstateServices>().Delete((Guid)second.Id);
+            var details2 = await Svc<IRealEstateServices>().DetailAsync((Guid)second.Id);
+            var details1 = await Svc<IRealEstateServices>().DetailAsync((Guid)first.Id);
 
             //assert
-            Assert.NotNull(result);
-            Assert.NotEqual(first.Id, result.Id);
+            //kontrollisime ega ei kustutanud esimest teise asemel
+            Assert.NotEqual(first.Id, delete.Id);
+            //tahame teada, kas ikka kustutas details2 ära
+            Assert.Null(details2);
+            //details1 ei tohtinud ära kustutada
+            Assert.NotNull(details1);
         }
+
+        //Create testimine, aga NULL väärtustega sisestada andmed
+        [Fact]
+        public async Task ShouldNot_AddEmptyRealEstate_WhenNullValues()
+        {
+            //arrange
+            RealEstateDto dto = MockRealEstateWithNullData();
+
+            //act & assert
+            await Assert.ThrowsAsync<DbUpdateException>(async () =>
+            {
+                await Svc<IRealEstateServices>().Create(dto);
+            });
+        }
+
+
+
 
 
 
@@ -110,10 +134,36 @@ namespace TARge25ShopRealEstateTest
                 Area = 150.0,
                 Location = "Sample Location",
                 RoomNumber = 1,
-                BuildingType = "Sample type",
+                BuildingType = "House",
                 CreatedAt = DateTime.Now,
                 ModifiedAt = DateTime.Now
+            };
+        }
 
+        private RealEstateDto MockRealEstateDataWithGuid()
+        {
+            return new RealEstateDto
+            {
+                Id = Guid.Parse("bfb2060d-b6cf-454d-9721-9c7ea2240d79"),
+                Area = 199.0,
+                Location = "Guid Location",
+                RoomNumber = 5,
+                BuildingType = "Guid",
+                CreatedAt = DateTime.Now,
+                ModifiedAt = DateTime.Now
+            };
+        }
+
+        private RealEstateDto MockRealEstateWithNullData()
+        {
+            return new RealEstateDto
+            {
+                Area = null,
+                Location = null,
+                RoomNumber = 0,
+                BuildingType = null,
+                CreatedAt = null,
+                ModifiedAt = null
             };
         }
 
