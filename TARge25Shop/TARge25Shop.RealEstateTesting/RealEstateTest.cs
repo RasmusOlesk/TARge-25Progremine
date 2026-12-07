@@ -1,7 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
+using TARge25Shop.Core.Domain;
 using TARge25Shop.Core.Dto;
 using TARge25Shop.Core.ServiceInterface;
+using TARge25Shop.Data;
 using TARge25Shop.RealEstateTest;
 using TARge25Shop.RealEstateTest.Mock;
 
@@ -122,6 +124,80 @@ namespace TARge25ShopRealEstateTest
             });
         }
 
+        [Fact]
+        public async Task Should_AddValidRealEstate_WhenDataTypeIsValid()
+        {
+            // arrange
+            RealEstateDto dto = MockRealEstateData();
+
+            // act
+            var result = await Svc<IRealEstateServices>().Create(dto);
+
+            // assert
+            Assert.NotNull(result);
+            Assert.IsType<int>(result.RoomNumber);
+            Assert.IsType<string>(result.Location);
+            Assert.IsType<DateTime>(result.CreatedAt);
+
+            //IsType kasutada RoomNumber, Location ja CreatedAt
+        }
+
+        [Fact]
+        public async Task Should_DeleteRelatedImages_WhenDeleteRealEstate()
+        {
+            // arrange
+            var dto = MockRealEstateData();
+            var createdRealEstate = await Svc<IRealEstateServices>().Create(dto);
+
+            // Lisame ankeedile seotud pildi DB-sse
+            var file = new FileToDatabase
+            {
+                Id = Guid.NewGuid(),
+                ImageTitle = "TestImage.jpg",
+                ImageData = new byte[] { 1, 2, 3 },
+                RealEstateId = createdRealEstate.Id
+            };
+
+            var dbContext = Svc<TARge25ShopContext>(); // Asenda oma tegeliku DbContext nimega
+            await dbContext.FileToDatabases.AddAsync(file); // Asenda oma tegeliku DbSet nimega
+            await dbContext.SaveChangesAsync();
+
+            // act
+            var deletedRealEstate = await Svc<IRealEstateServices>().Delete((Guid)createdRealEstate.Id);
+
+            // assert
+            var remainingImages = await dbContext.FileToDatabases
+                .Where(x => x.RealEstateId == createdRealEstate.Id)
+                .ToListAsync();
+
+            Assert.NotNull(deletedRealEstate);
+            Assert.Empty(remainingImages);
+        }
+
+        [Theory]
+        [InlineData(55.3, 2, "Tallinn", "Apartment")]
+        [InlineData(120.0, 4, "Tartu", "House")]
+        public async Task Should_CreateRealEstate_WithProvidedValues(double area, int roomnumber, string location, string buildingType)
+        {
+            //arrange
+            var dto = new RealEstateDto
+            {
+                Area = area,
+                RoomNumber = roomnumber,
+                Location = location,
+                BuildingType = buildingType
+            };
+
+            //act
+            var result = await Svc<IRealEstateServices>().Create(dto);
+
+            //assert
+            Assert.NotNull(result);
+            Assert.Equal(area, result.Area);
+            Assert.Equal(roomnumber, result.RoomNumber);
+            Assert.Equal(buildingType, result.BuildingType);
+            Assert.InRange(result.RoomNumber, 1, 20);
+        }
 
 
 
