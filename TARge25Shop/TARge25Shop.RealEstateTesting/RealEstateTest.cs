@@ -199,6 +199,48 @@ namespace TARge25ShopRealEstateTest
             Assert.InRange(result.RoomNumber, 1, 20);
         }
 
+        [Theory]
+        [InlineData(true)]  // Testib juhtu, kus objekt on andmebaasis olemas
+        [InlineData(false)] // Testib juhtu, kus otsitakse olematu ID-ga objekti
+        public async Task Should_ReturnRealEstate_WhenSearchById(bool objectExists)
+        {
+            //arrange
+            Guid id;
+
+            if (objectExists)
+            {
+                var created = await Svc<IRealEstateServices>().Create(
+                    new RealEstateDto
+                    {
+                        Area = 75.0,
+                        RoomNumber = 3,
+                        Location = "Asd",
+                        BuildingType = "House"
+                    });
+
+                id = (Guid)created.Id;
+            }
+            else
+            {
+                id = Guid.NewGuid();
+            }
+
+            //act
+            var result = await Svc<IRealEstateServices>().DetailAsync(id);
+
+            //assert
+            if (objectExists)
+            {
+                Assert.NotNull(result);
+                Assert.Equal(id, result.Id);
+            }
+            else
+            {
+                Assert.Null(result);
+            }
+        }
+
+
 
 
 
