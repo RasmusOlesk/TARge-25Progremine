@@ -1,0 +1,168 @@
+﻿@model TARge25Shop.Models.Library.LibraryDashboardViewModel
+
+<div class="container mt-4">
+    <h2>Raamatukogu infosüsteem</h2>
+    <p class="text-muted">Aktiivne vaade: <strong>@Model.ActiveFilterDescription</strong></p>
+
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert alert-success">@TempData["Success"]</div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert alert-danger">@TempData["Error"]</div>
+    }
+
+    <div class="row mb-4">
+        <div class="col-md-4">
+            <div class="card p-3">
+                <h5>Lisa uus raamat</h5>
+                <form asp-action="AddBook" method="post">
+                    <input type="text" name="title" class="form-control mb-2" placeholder="Pealkiri" required />
+                    <input type="text" name="author" class="form-control mb-2" placeholder="Autor" required />
+                    <input type="number" name="publishedYear" class="form-control mb-2" placeholder="Ilmumisaasta (nt 2010)" required />
+                    <button type="submit" class="btn btn-primary w-100">Lisa raamat</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-3">
+                <h5>Lisa uus lugeja</h5>
+                <form asp-action="AddReader" method="post">
+                    <input type="text" name="fullName" class="form-control mb-2" placeholder="Täisnimi" required />
+                    <input type="email" name="email" class="form-control mb-2" placeholder="E-post" required />
+                    <button type="submit" class="btn btn-secondary w-100">Lisa lugeja</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card p-3">
+                <h5>Laenuta raamat</h5>
+                <form asp-action="BorrowBook" method="post">
+                    <select name="bookId" class="form-control mb-2" required>
+                        <option value="">-- Vali saadaval raamat --</option>
+                        @foreach (var b in Model.Books.Where(x => x.IsAvailable))
+                        {
+                            <option value="@b.Id">@b.Title (@b.Author)</option>
+                        }
+                    </select>
+                    <select name="readerId" class="form-control mb-2" required>
+                        <option value="">-- Vali lugeja --</option>
+                        @foreach (var r in Model.Readers)
+                        {
+                            <option value="@r.Id">@r.FullName</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-warning w-100">Laenuta</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="card p-3 mb-4">
+        <h5>Otsing ja filtrid (Ülesanne 4)</h5>
+        <div class="row g-2">
+            <div class="col-md-3">
+                <form asp-action="Index" method="get" class="d-flex">
+                    <input type="number" name="year" value="@Model.SearchYear" class="form-control me-1" placeholder="Aasta (nt 2000)" />
+                    <button type="submit" class="btn btn-outline-primary">Aasta</button>
+                </form>
+            </div>
+            <div class="col-md-3">
+                <form asp-action="Index" method="get" class="d-flex">
+                    <input type="text" name="title" value="@Model.SearchTitle" class="form-control me-1" placeholder="Pealkiri" />
+                    <button type="submit" class="btn btn-outline-primary">Pealkiri</button>
+                </form>
+            </div>
+            <div class="col-md-3">
+                <form asp-action="Index" method="get" class="d-flex">
+                    <select name="readerId" class="form-control me-1">
+                        <option value="">-- Lugeja laenutused --</option>
+                        @foreach (var r in Model.Readers)
+                        {
+                            <option value="@r.Id" selected="@(Model.SelectedReaderId == r.Id)">@r.FullName</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-outline-primary">Otsi</button>
+                </form>
+            </div>
+            <div class="col-md-3 d-flex gap-1">
+                <a asp-action="Index" asp-route-onlyBorrowed="true" class="btn btn-outline-danger">Laenutuses</a>
+                <a asp-action="Index" class="btn btn-outline-secondary">Lähtesta</a>
+            </div>
+        </div>
+    </div>
+
+    <h4>Raamatud</h4>
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Pealkiri</th>
+                <th>Autor</th>
+                <th>Aasta</th>
+                <th>Saadavus</th>
+                <th>Muuda pealkirja</th>
+                <th>Kustuta</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var book in Model.Books)
+            {
+                <tr>
+                    <td>@book.Title</td>
+                    <td>@book.Author</td>
+                    <td>@book.PublishedYear</td>
+                    <td>@(book.IsAvailable ? "Jah (true)" : "Laenutatud (false)")</td>
+                    <td>
+                        <form asp-action="UpdateTitle" method="post" class="d-flex">
+                            <input type="hidden" name="bookId" value="@book.Id" />
+                            <input type="text" name="newTitle" class="form-control form-control-sm me-1" placeholder="Uus pealkiri" required />
+                            <button type="submit" class="btn btn-sm btn-info">Salvesta</button>
+                        </form>
+                    </td>
+                    <td>
+                        <form asp-action="DeleteBook" method="post">
+                            <input type="hidden" name="bookId" value="@book.Id" />
+                            <button type="submit" class="btn btn-sm btn-danger">Kustuta</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+
+    <h4 class="mt-4">Laenutused</h4>
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Raamat</th>
+                <th>Lugeja</th>
+                <th>Laenutatud</th>
+                <th>Tagastatud</th>
+                <th>Tegevus</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var loan in Model.Loans)
+            {
+                <tr>
+                    <td>@loan.BookTitle</td>
+                    <td>@loan.ReaderName</td>
+                    <td>@loan.LoanDate.ToString("dd.MM.yyyy HH:mm")</td>
+                    <td>@(loan.ReturnDate.HasValue? loan.ReturnDate.Value.ToString("dd.MM.yyyy HH:mm") : "Laenutuses")</td>
+                    <td>
+                        @if (!loan.ReturnDate.HasValue)
+                        {
+                            <form asp-action="ReturnBook" method="post">
+                                <input type="hidden" name="loanId" value="@loan.Id" />
+                                <button type="submit" class="btn btn-sm btn-success">Märgi tagastatuks</button>
+                            </form>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>

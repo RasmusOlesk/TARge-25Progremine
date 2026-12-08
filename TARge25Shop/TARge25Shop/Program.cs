@@ -22,7 +22,7 @@ namespace TARge25Shop
             builder.Services.AddScoped<IRealEstateServices, RealEstateServices>();
             builder.Services.AddScoped<ICocktailServices, CocktailServices>();
             builder.Services.AddScoped<IEmailServices, EmailServices>();
-            builder.Services.AddScoped<ILibaryServices, LibaryServices>();
+            builder.Services.AddScoped<ILibraryService, LibraryService>();
 
             builder.Services.AddHttpClient<IChuckNorrisServices, ChuckNorrisServices>();
 
@@ -30,6 +30,7 @@ namespace TARge25Shop
             //et kasutada UseSqlServer meetodit
             builder.Services.AddDbContext<TARge25ShopContext>(options =>
                 options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
 
             builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
             {
