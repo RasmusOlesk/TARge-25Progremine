@@ -62,7 +62,7 @@
     </div>
 
     <div class="card p-3 mb-4">
-        <h5>Otsing ja filtrid (Ülesanne 4)</h5>
+        <h5>Otsing ja filtrid</h5>
         <div class="row g-2">
             <div class="col-md-3">
                 <form asp-action="Index" method="get" class="d-flex">
@@ -114,7 +114,7 @@
                     <td>@book.Title</td>
                     <td>@book.Author</td>
                     <td>@book.PublishedYear</td>
-                    <td>@(book.IsAvailable ? "Jah (true)" : "Laenutatud (false)")</td>
+                    <td>@(book.IsAvailable ? "Jah" : "Laenutatud")</td>
                     <td>
                         <form asp-action="UpdateTitle" method="post" class="d-flex">
                             <input type="hidden" name="bookId" value="@book.Id" />
